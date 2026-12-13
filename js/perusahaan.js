@@ -111,7 +111,7 @@ function coBaruModal(done) {
     '<div class="field"><label class="label">Nama perusahaan *</label><input class="input" id="cbN" placeholder="PT Contoh Jaya" maxlength="120"></div>' +
     '<div class="field"><label class="label">Email Admin perusahaan *</label><input class="input" id="cbE" type="email" inputmode="email" placeholder="admin@contoh.com"></div>' +
     '<div class="field"><label class="label">Nama Admin</label><input class="input" id="cbA" placeholder="Nama lengkap"></div>' +
-    '<div class="hint">Dibuat otomatis: folder Drive, spreadsheet database, 7 elemen + butir kriteria SMKP, dan akun Admin. Proses sekitar setengah menit.</div></div>' +
+    '<div class="hint">Dibuat otomatis: folder Drive, spreadsheet database, 7 elemen + 113 sub-sub elemen kriteria SMKP, dan akun Admin. Proses sekitar setengah menit.</div></div>' +
     '<div class="m-foot"><button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn primary" id="cbGo">Buat perusahaan</button></div>', { sticky: true });
   $('#cbGo', ov).onclick = async () => {
     const Nama = $('#cbN').value.trim(), AdminEmail = $('#cbE').value.trim(), AdminNama = $('#cbA').value.trim();

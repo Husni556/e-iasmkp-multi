@@ -284,3 +284,6 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
 .hc-ovl{position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.5);display:grid;place-items:center;padding:16px}
 .hc-box{background:var(--card,#fff);color:var(--ink,#0f172a);max-width:420px;width:100%;border-radius:14px;padding:20px;display:grid;gap:10px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
 .hc-box h3{margin:0;font-size:18px}.hc-box p{margin:0;font-size:14px;line-height:1.5}.hc-sm,.hc-ver{font-size:12px!important;opacity:.7}
+
+/* v3.1.0 dikte di form temuan */
+.dikte-bar{display:flex;align-items:center;gap:10px;margin:6px 0 2px;flex-wrap:wrap}
