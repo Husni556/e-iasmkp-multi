@@ -688,6 +688,21 @@ async function downloadFormulir() {
     toast('Formulir Excel diunduh', 'ok');
   } catch (e) { toast('Gagal membuat formulir: ' + e.message, 'err'); }
 }
+/** Lampiran II (rekapitulasi ketidaksesuaian) — .docx dibuat di browser dari temuan Kritikal/Mayor/Minor. */
+async function downloadLampiran2() {
+  const a = curAudit(); if (!a) return;
+  try {
+    if (!window.JSZip) await loadScript('./js/vendor/jszip.min.js');
+    if (!window.Lampiran2) await loadScript('./js/lampiran2.js');
+    const lead = (S.d.penugasan || []).find(p => p.AuditID === a.ID && p.Peran === 'Lead Auditor');
+    const f = window.Lampiran2.susun({ audit: a, temuan: S.d.temuan, params: S.d.params, auditor: (lead && lead.Nama) || (S.user && S.user.nama) || '' });
+    if (!f.baris.length) { toast('Belum ada ketidaksesuaian berkategori Kritikal/Mayor/Minor.', 'warn'); return; }
+    const bin = await window.Lampiran2.build(window.JSZip, f);
+    const u = URL.createObjectURL(new Blob([bin], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })), l = document.createElement('a');
+    l.href = u; l.download = 'Lampiran_II_Rekapitulasi_Ketidaksesuaian_' + a.Tahun + '.docx'; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 3000);
+    toast('Lampiran II dibuat: ' + f.baris.length + ' nomor ketidaksesuaian.', 'ok', 5000);
+  } catch (e) { toast('Gagal membuat Lampiran II: ' + (e.message || e), 'err'); }
+}
 /** Lampiran VI (formulir kesesuaian) — .docx dibuat di browser dari sub-sub elemen bernilai penuh. */
 async function downloadLampiran6() {
   const a = curAudit(); if (!a) return;
@@ -1356,6 +1371,9 @@ function rLaporan() {
   if (!isR('AUDITEE')) {
     const nL6 = pbAktif(a.ID).length;
     const nL7 = (S.d.temuan || []).filter(t => t.AuditID === a.ID && KAT[t.Kategori] && t.Kategori !== 'OFI').length;
+    const cN = counts(a.ID), nL2 = cN.Kritikal + cN.Mayor + cN.Minor;
+    h += '<div class="card mt16" style="margin-top:12px"><div class="sec-t">Lampiran II — Rekapitulasi ketidaksesuaian</div><div class="sm muted">Satu baris per nomor NC (Kritikal, Mayor, Minor), lengkap dengan deskripsi, kategori, batas waktu perbaikan, dan jumlah temuan per kategori. Dibuat di perangkat ini sebagai berkas .docx; tanda tangan diisi manual setelah dicetak.</div>' +
+      '<div class="flex wrap mt8" style="margin-top:10px"><button class="btn primary" id="lpL2"' + (nL2 ? '' : ' disabled') + '><span class="ms">table_chart</span>Unduh Lampiran II (.docx)' + (nL2 ? ' · ' + nL2 + ' nomor NC' : '') + '</button></div></div>';
     h += '<div class="card mt16" style="margin-top:12px"><div class="sec-t">Lampiran VI — Formulir kesesuaian</div><div class="sm muted">Satu blok per kesesuaian (KS-nnn): sub / sub-sub elemen bernilai penuh yang punya catatan, ditambah yang diketik manual. Isinya sama dengan bagian 5.1.1 laporan. Periksa narasinya di Word sebelum ditandatangani.</div>' +
             '<div class="flex wrap mt8" style="margin-top:10px"><button class="btn primary" id="lpL6"><span class="ms">fact_check</span>Unduh Lampiran VI (.docx) · ' + nL6 + ' kesesuaian</button></div></div>';
     h += '<div class="card mt16" style="margin-top:12px"><div class="sec-t">Lampiran VII — Formulir ketidaksesuaian</div><div class="sm muted">Satu formulir per temuan Kritikal/Mayor/Minor (2 halaman), nomor NC dipakai bersama per sub-elemen. Dibuat di perangkat ini sebagai berkas .docx terpisah dari laporan utama; tanda tangan diisi manual setelah dicetak.</div>' +
@@ -1363,6 +1381,7 @@ function rLaporan() {
   }
   el.innerHTML = h;
   const run = async (btn, fn) => { const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin" style="width:16px;height:16px;border-width:2px"></span>Memproses…'; await fn(); btn.innerHTML = old; btn.disabled = false; };
+  if ($('#lpL2')) $('#lpL2').onclick = function () { run(this, downloadLampiran2); };
   if ($('#lpL6')) $('#lpL6').onclick = function () { run(this, downloadLampiran6); };
   if ($('#lpL7')) $('#lpL7').onclick = function () { run(this, downloadLampiran7); };
   const upd = d => { Object.assign(a, d); S.dirty = {}; S.dirty.laporan = true; go('laporan'); snapSoon(); };
