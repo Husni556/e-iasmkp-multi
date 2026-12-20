@@ -21,6 +21,13 @@
   }
   function uniq(a) { var s = {}; return a.filter(function (x) { x = String(x); if (!x || s[x]) return false; s[x] = 1; return true; }); }
 
+  /* Uraian + (Lokasi) + "tidak sesuai dengan <persyaratan/acuan yang tidak dipenuhi>" */
+  function deskripsi(t) {
+    var u = String(t.Uraian || '').trim(), rq = String(t.Persyaratan || '').trim().replace(/[.\s]+$/, ''), loc = t.Lokasi ? ' (Lokasi: ' + t.Lokasi + ')' : '';
+    if (!rq || u.toLowerCase().indexOf(rq.toLowerCase()) >= 0) return u + loc;
+    return u.replace(/[.\s]+$/, '') + loc + ' tidak sesuai dengan ' + rq;
+  }
+
   function susun(d) {
     var a = d.audit || {}, P = d.params || {}, pica = d.pica || [];
     var temuan = (d.temuan || []).filter(function (t) { return t.AuditID === a.ID && KATURUT[t.Kategori] && t.Kode; });
@@ -36,7 +43,7 @@
       var pj = uniq(ps.map(function (p) { return String(p.PIC || '').trim(); })); if (!pj.length) pj = uniq([t.PICDitunjuk || t.Departemen || '']);
       var tg = uniq(ps.map(function (p) { return String(p.Target || '').slice(0, 10); }).filter(ymd).sort()); if (!tg.length && ymd(t.Tenggat)) tg = [String(t.Tenggat).slice(0, 10)];
       return { no: i + 1, nc: NC.grup(temuan)[NC.sub(t.Kode) + '|' + t.Kategori] || '', kategori: t.Kategori,
-        deskripsi: String(t.Uraian || '').trim() + (t.Lokasi ? ' (Lokasi: ' + t.Lokasi + ')' : ''),
+        deskripsi: deskripsi(t),
         akar: akar, aksi: aksi, pj: pj, batas: tg.map(tgl) };
     });
     return { perusahaan: P.NAMA_PERUSAHAAN || '', tglAudit: rentang(a.TglMulai, a.TglSelesai), baris: baris };
