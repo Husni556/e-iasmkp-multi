@@ -25,7 +25,7 @@
   function deskripsi(t) {
     var u = String(t.Uraian || '').trim(), rq = String(t.Persyaratan || '').trim().replace(/[.\s]+$/, ''), loc = t.Lokasi ? ' (Lokasi: ' + t.Lokasi + ')' : '';
     if (!rq || u.toLowerCase().indexOf(rq.toLowerCase()) >= 0) return u + loc;
-    return u.replace(/[.\s]+$/, '') + loc + ' tidak sesuai dengan ' + rq;
+    return u.replace(/[.\s]+$/, '') + loc + ' hal ini tidak sesuai dengan ' + rq;
   }
 
   function susun(d) {
