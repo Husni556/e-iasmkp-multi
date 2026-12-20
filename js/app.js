@@ -64,7 +64,7 @@ const TOK = {
   del() { try { localStorage.removeItem('iasmkp_tok'); } catch (e) { } }
 };
 const API_TIMEOUT = 45000;
-const READS = /^(bootstrap|ver|filePreview|deScan|absenDaftar)$/;
+const READS = /^(bootstrap|ver|filePreview|deScan|absenDaftar|downloadReport)$/;
 const _inflight = {}; let _epoch = 0;
 async function apiRaw(action, payload) {
   if (!GAS_OK()) return { success: false, net: true, message: 'GAS_URL belum diisi di js/config.js.' };
@@ -409,7 +409,7 @@ async function logout() {
   await api('logout'); clearTimeout(_pollT); S.token = null; TOK.del(); ss.del('iasmkp_pg'); ls.del(LK('iasmkp_snap')); ls.del(LK('iasmkp_offready')); S.d = null; S.perusahaan = []; S.superadmin = false; showLogin();
 }
 function pwModal(force) {
-  const ov = openModal(mHead('Ganti kata sandi', 'key') + '<div class="m-body">' + (force ? '<div class="banner"><span class="ms">info</span><div>Akun Anda memakai kata sandi sementara. Buat kata sandi baru (min. 8 karakter).</div></div>' : '') +
+  const ov = openModal(mHead('Ganti kata sandi', 'key') + '<div class="m-body">' + (force ? '<div class="banner"><span class="ms">info</span><div>Akun Anda memakai kata sandi sementara. Buat kata sandi baru (min. 10 karakter, huruf dan angka).</div></div>' : '') +
     '<div class="field"><label class="label">Kata sandi lama</label><input class="input" id="pwOld" type="password" autocomplete="current-password"></div><div class="field"><label class="label">Kata sandi baru</label><input class="input" id="pwNew" type="password" autocomplete="new-password"></div></div><div class="m-foot"><button class="btn ghost" onclick="closeModal()">' + (force ? 'Nanti' : 'Batal') + '</button><button class="btn primary" id="pwGo">Simpan</button></div>', { sm: true });
   $('#pwGo', ov).onclick = async () => {
     const r = await api('changePassword', { lama: $('#pwOld').value, baru: $('#pwNew').value });
@@ -553,6 +553,8 @@ function repaintEvidence(ctx) {
   const k = JSON.stringify(ctx);
   $$('[data-evctx]').forEach(el => { try { if (JSON.stringify(JSON.parse(el.dataset.evctx)) === k) el.outerHTML = evidenceHtml(ctx, el.querySelector('.btn') !== null); } catch (e) { } });
 }
+/** Data-URL pratinjau hanya boleh berbentuk data:<jenis>;base64,<isi> dengan jenis dari daftar aman. */
+const DATAURL_OK = u => /^data:(application\/(pdf|msword|vnd\.[a-z0-9.+-]+)|image\/(jpeg|png|gif|webp|heic)|text\/(plain|csv)|video\/(mp4|quicktime)|application\/octet-stream);base64,[A-Za-z0-9+\/=]+$/.test(String(u || ''));
 async function previewBukti(id) {
   const b = S.d.bukti.find(x => x.ID === id); if (!b) return;
   const ov = openModal(mHead(b.Nama, 'visibility') + '<div class="m-body" id="pvBody" style="min-height:140px;align-items:center;justify-content:center"><div class="spin"></div></div><div class="m-foot"><a class="btn ghost" target="_blank" rel="noopener" href="' + esc(b.Url) + '">Buka di Drive</a><button class="btn primary" onclick="closeModal()">Tutup</button></div>', { wide: true });
@@ -561,9 +563,10 @@ async function previewBukti(id) {
   if (!r.success) { body.innerHTML = '<div class="banner crit">' + esc(r.message) + '</div>'; return; }
   const d = r.data;
   if (d.besar) body.innerHTML = '<div class="muted">Berkas besar — buka melalui Drive.</div>';
-  else if (/^image\//.test(d.mime)) body.innerHTML = '<img src="' + d.dataUrl + '" alt="' + esc(d.nama) + '" style="max-width:100%;max-height:70vh;border-radius:8px">';
-  else if (/pdf/.test(d.mime)) body.innerHTML = '<iframe title="' + esc(d.nama) + '" src="' + d.dataUrl + '" style="width:100%;height:70vh;border:0"></iframe>';
-  else body.innerHTML = '<a class="btn primary" download="' + esc(d.nama) + '" href="' + d.dataUrl + '">Unduh berkas</a>';
+  else if (!DATAURL_OK(d.dataUrl)) body.innerHTML = '<div class="muted">Pratinjau tidak tersedia untuk berkas ini. Gunakan tombol buka di Drive.</div>';
+  else if (/^image\//.test(d.mime)) body.innerHTML = '<img src="' + esc(d.dataUrl) + '" alt="' + esc(d.nama) + '" style="max-width:100%;max-height:70vh;border-radius:8px">';
+  else if (/pdf/.test(d.mime)) body.innerHTML = '<iframe title="' + esc(d.nama) + '" src="' + esc(d.dataUrl) + '" style="width:100%;height:70vh;border:0"></iframe>';
+  else body.innerHTML = '<a class="btn primary" download="' + esc(d.nama) + '" href="' + esc(d.dataUrl) + '">Unduh berkas</a>';
 }
 
 
@@ -1427,6 +1430,7 @@ function rLaporan() {
   const canTerbit = isR('LEAD', 'ADMIN') && a.Status === 'Disetujui' && !!draf, canTarik = isR('LEAD', 'ADMIN') && !!terbit, canScan = isR('LEAD', 'ADMIN');
   const cur = terbit || draf, vUrl = k => location.href.split('#')[0] + '#/verifikasi/' + k;
   const lnk = (u, t, ic) => u ? '<a class="btn ghost sm" href="' + esc(u) + '" target="_blank" rel="noopener"><span class="ms sm">' + ic + '</span>' + t + '</a>' : '';
+  const dlb = (u, j, t, ic) => u ? '<button type="button" class="btn ghost sm" data-dl="' + j + '"><span class="ms sm">' + ic + '</span>' + t + '</button>' : '';
   const tplOk = !!P('TEMPLATE_DOCX_ID'), tplOkB = !!P('TEMPLATE_DOCX_ID_B');
   h += '<div class="card mt16" style="margin-top:12px"><div class="sec-t">Dokumen laporan</div><div class="muted sm">Laporan disusun dari <b>template .docx</b> yang meniru Laporan Internal Audit SMKP 2025 (sampul, daftar isi, tabel per sub-elemen, grafik radar, tanda tangan, Lampiran I–VI). ' + (tplOk ? '<span class="chip ok">Template terpasang</span>' : '<span class="chip maj">Template belum diunggah — memakai format cadangan Google Docs</span>') + '</div>' +
     (isR('ADMIN') ? '<div class="flex wrap mt8" style="margin-top:10px"><label class="btn ghost" style="cursor:pointer"><span class="ms">upload_file</span>' + (tplOk ? 'Ganti template .docx' : 'Unggah template .docx') + '<input type="file" id="lpTpl" accept=".docx" hidden></label><label class="btn ghost" style="cursor:pointer"><span class="ms">upload_file</span>' + (tplOkB ? 'Ganti template Format B (Rev 2)' : 'Unggah template Format B (Rev 2)') + '<input type="file" id="lpTplB" accept=".docx" hidden></label>' + (tplOkB ? '<span class="chip ok">Format B terpasang</span>' : '<span class="chip maj">Format B belum diunggah</span>') + '</div>' : '') +
@@ -1443,7 +1447,7 @@ function rLaporan() {
     '<button class="btn ghost" id="lpPdf"' + (canExp ? '' : ' disabled') + '><span class="ms">picture_as_pdf</span>PDF (draf)</button><button class="btn ghost" id="lpDocx"' + (canExp ? '' : ' disabled') + '><span class="ms">article</span>Ekspor Docx</button></div>' +
     '<div class="flex wrap mt8" style="margin-top:10px"><button class="btn orange" id="lpTerbit"' + (canTerbit ? '' : ' disabled') + ' title="Hanya untuk audit berstatus Disetujui"><span class="ms">verified</span>Terbitkan (unggah PDF final)</button><button class="btn ghost" id="lpTarik"' + (canTarik ? '' : ' hidden') + '><span class="ms">undo</span>Tarik dokumen</button><button class="btn ghost" id="lpScan"' + (canScan ? '' : ' hidden') + '><span class="ms">manage_search</span>Pindai placeholder template</button></div>' +
     (cur ? '<div class="banner' + (terbit ? ' ok' : '') + ' mt8" style="margin-top:10px"><span class="ms">' + (terbit ? 'verified' : 'edit_document') + '</span><div><strong>' + esc(cur.Status) + '</strong> · ' + esc(cur.Nomor) + (terbit ? ' · terbit ' + fmtDT(terbit.Terbit) : '') + '<br><span class="sm">Kode verifikasi: <b class="num">' + esc(cur.KodeVerifikasi) + '</b>' + (terbit ? ' · SHA-256 ' + esc(String(cur.HashPdf).slice(0, 16)) + '…' : '') + '</span>' + (terbit ? '<br><a class="sm" href="' + esc(vUrl(cur.KodeVerifikasi)) + '" target="_blank" rel="noopener">Buka halaman verifikasi publik</a>' : '') + '</div></div>' : '') + (ditarik.length ? '<div class="muted sm mt8" style="margin-top:6px">Pernah ditarik: ' + ditarik.map(x => esc(x.Nomor)).join(', ') + '</div>' : '') +
-    '<div class="flex wrap mt8" style="margin-top:10px" id="lpLinks">' + lnk(a.LaporanDocUrl, 'Buka draf (.docx)', 'open_in_new') + lnk(a.LaporanPdfUrl, 'Unduh PDF', 'download') + lnk(a.LaporanDocxUrl, 'Unduh Docx', 'download') + '</div><div id="lpMsg" class="muted sm mt8" style="margin-top:8px">' + (a.LaporanTS ? 'Terakhir dibuat ' + fmtDT(a.LaporanTS) : (inReview ? '' : 'Ubah status audit ke Review di menu Jadwal & Penugasan.')) + '</div></div>';
+    '<div class="flex wrap mt8" style="margin-top:10px" id="lpLinks">' + dlb(a.LaporanDocUrl, 'draf', 'Unduh draf (.docx)', 'download') + dlb(a.LaporanPdfUrl, 'pdf', 'Unduh PDF', 'picture_as_pdf') + (a.LaporanDocxUrl && a.LaporanDocxUrl !== a.LaporanDocUrl ? dlb(a.LaporanDocxUrl, 'docx', 'Unduh Docx', 'article') : '') + '</div><div class="muted sm" style="margin-top:4px">Berkas diunduh lewat aplikasi, tidak perlu akses Google Drive.</div><div id="lpMsg" class="muted sm mt8" style="margin-top:8px">' + (a.LaporanTS ? 'Terakhir dibuat ' + fmtDT(a.LaporanTS) : (inReview ? '' : 'Ubah status audit ke Review di menu Jadwal & Penugasan.')) + '</div></div>';
   /* editor isi laporan */
   const ro = roLap(a) && !isR('AUDITOR', 'AUDITEE'), edP = isR('LEAD', 'AUDITOR', 'ADMIN') && a.Status !== 'Disetujui', edL = !roLap(a);
   const pm = j => { const p = pertOf(a.ID, j); return '<div class="card flat" style="background:var(--soft)"><div class="flex between"><b>Pertemuan ' + j.toLowerCase() + '</b>' + (edL ? '<button class="btn sm ghost" data-j="' + j + '" onclick="pertModal(this.dataset.j)"><span class="ms sm">edit</span>Ubah</button>' : '') + '</div><div class="muted sm mt8" style="margin-top:6px">' + (p && p.Tanggal ? fmtD(p.Tanggal) + ' · ' + esc(p.Tempat || '-') : 'Belum diisi') + '</div><div class="muted sm">Peserta tercatat: ' + hd(j) + '</div>' + (edL ? '<button class="btn sm ghost mt8" style="margin-top:6px" data-j="' + j + '" onclick="hadirModal(this.dataset.j)"><span class="ms sm">group_add</span>Daftar hadir</button>' : '') + '</div>'; };
@@ -1470,6 +1474,16 @@ function rLaporan() {
     const rows = d.ada ? (d.kunci.map(k => '<tr><td><code>{{' + esc(k.kunci) + (k.pengubah.length ? '|' + esc(k.pengubah.join('|')) : '') + '}}</code></td><td>' + (k.dikenal ? '<span class="chip ok">dikenal</span>' : '<span class="chip crit">tidak dikenal</span>') + '</td></tr>').join('') || '<tr><td colspan="2" class="muted">Tidak ada placeholder.</td></tr>') : '';
     openModal(mHead('Pindai template', 'manage_search') + '<div class="m-body">' + (d.ada ? '<div class="muted sm">Template: <b>' + esc(d.nama) + '</b>. ' + esc(r.message) + (d.blokTidakDidukung.length ? ' Sintaks blok belum didukung: ' + esc(d.blokTidakDidukung.join(', ')) + '.' : '') + '</div><table class="tbl mt8" style="margin-top:8px"><tbody>' + rows + '</tbody></table>' : '<div class="muted">' + esc(r.message) + '</div>') +
       '<div class="sec-t mt16" style="margin-top:14px">Placeholder yang tersedia</div><div class="sm">' + d.tersedia.map(k => '<div><code>{{' + esc(k.kunci) + '}}</code> — ' + esc(k.arti) + '</div>').join('') + '</div><div class="muted sm mt8" style="margin-top:8px">Pengubah: |kapital |kecil |judul |ribuan |rupiah |tanggal |bawaan:teks</div></div><div class="m-foot"><button class="btn primary" onclick="closeModal()">Tutup</button></div>', { wide: true }); }); };
+  $$('#lpLinks [data-dl]').forEach(btn => { btn.onclick = function () { run(this, async () => {
+    const r = await api('downloadReport', { auditId: a.ID, jenis: this.dataset.dl });
+    if (!r.success) { toast(r.message, 'err', 6000); return; }
+    try {
+      const bin = atob(r.data.b64), n = bin.length, u8 = new Uint8Array(n); for (let i = 0; i < n; i++) u8[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([u8], { type: r.data.mime })), l = document.createElement('a');
+      l.href = url; l.download = r.data.nama; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast('Berkas diunduh: ' + r.data.nama, 'ok', 4000);
+    } catch (e) { toast('Berkas tidak dapat disimpan: ' + (e && e.message || e), 'err', 6000); }
+  }); }; });
   const ex = (id, f, key) => { if (canExp) $(id).onclick = function () { run(this, async () => { const r = await api('exportReport', { auditId: a.ID, format: f }); if (r.success) { const d = {}; d[key] = r.data[key]; upd(d); toast('Berkas ' + f.toUpperCase() + ' siap.', 'ok'); } else toast(r.message, 'err', 6000); }); }; };
   ex('#lpPdf', 'pdf', 'LaporanPdfUrl'); ex('#lpDocx', 'docx', 'LaporanDocxUrl');
 }
