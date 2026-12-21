@@ -64,7 +64,7 @@ const TOK = {
   del() { try { localStorage.removeItem('iasmkp_tok'); } catch (e) { } }
 };
 const API_TIMEOUT = 45000;
-const READS = /^(bootstrap|ver|filePreview|deScan|absenDaftar|downloadReport)$/;
+const READS = /^(bootstrap|ver|filePreview|deScan|absenDaftar|downloadReport|getBrand)$/;
 const _inflight = {}; let _epoch = 0;
 async function apiRaw(action, payload) {
   if (!GAS_OK()) return { success: false, net: true, message: 'GAS_URL belum diisi di js/config.js.' };
@@ -344,6 +344,8 @@ function applyBrand(b) {
 }
 async function fetchBrand() {
   if (!GAS_OK()) return;
+  // Sudah login: ambil identitas lewat jalur POST berotorisasi (andal untuk logo besar). Gagal → jalur GET publik di bawah.
+  if (S.user && S.pid) { try { const r = await api('getBrand', {}); if (r && r.success && r.data && r.data.nama) { BR = {}; applyBrand(r.data); ls.set('iasmkp_brand', r.data); return; } } catch (e) { } }
   try { const r = await (await fetch(GAS_URL + '?action=branding' + (S.pid ? '&c=' + encodeURIComponent(S.pid) : ''), { cache: 'no-store' })).json(); if (r.success) { BR = {}; applyBrand(r.data); ls.set('iasmkp_brand', r.data); } } catch (e) { }
 }
 function brandFromParams() {
