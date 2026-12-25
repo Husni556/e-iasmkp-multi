@@ -810,6 +810,7 @@ function auditActions(x) {
   if (x.Status === 'Draft' && canManage(x)) b += '<button class="btn sm ok" data-id="' + esc(x.ID) + '" onclick="setAuditStatus(this.dataset.id,\'Berjalan\')"><span class="ms sm">play_arrow</span>Mulai</button>';
   if (x.Status === 'Berjalan' && isR('LEAD') && canManage(x)) b += '<button class="btn sm orange" data-id="' + esc(x.ID) + '" onclick="setAuditStatus(this.dataset.id,\'Review\')"><span class="ms sm">lock</span>Kirim ke Review</button>';
   if (x.Status === 'Review' && isR('LEAD') && canManage(x)) b += '<button class="btn sm warn" data-id="' + esc(x.ID) + '" onclick="setAuditStatus(this.dataset.id,\'Berjalan\')"><span class="ms sm">lock_open</span>Buka kunci</button>';
+  if (x.Status === 'Disetujui' && isR('ADMIN')) b += '<button class="btn sm warn" data-id="' + esc(x.ID) + '" onclick="setAuditStatus(this.dataset.id,\'Berjalan\')"><span class="ms sm">lock_open</span>Buka persetujuan</button>';
   if (x.Status === 'Review' && isR('PJO', 'ADMIN')) b += '<button class="btn sm ok" data-id="' + esc(x.ID) + '" onclick="setAuditStatus(this.dataset.id,\'Disetujui\')"><span class="ms sm">verified</span>Setujui</button>';
   if (isR('ADMIN')) b += '<button class="btn sm ghost" style="color:var(--crit)" data-id="' + esc(x.ID) + '" onclick="hapusAuditById(this.dataset.id)"><span class="ms sm">delete</span>Hapus</button>';
   return b;
@@ -820,6 +821,7 @@ async function setAuditStatus(id, to, extra) {
   if (to === 'Review') { const ok = await confirmBox('Kirim ke Review?', 'Nilai akan <b>dikunci</b>. Hanya Lead Auditor yang dapat membukanya kembali (tercatat di log).', 'Kirim ke Review', 'orange'); if (!ok) return; }
   if (to === 'Disetujui') { const ok = await confirmBox('Setujui audit?', 'Setelah disetujui, seluruh data audit terkunci permanen.', 'Setujui', 'ok'); if (!ok) return; }
   if (old === 'Review' && to === 'Berjalan') { const al = await dialog('Buka kunci nilai', '<label class="label" for="dgIn">Alasan membuka kunci (wajib, masuk log)</label><textarea class="textarea" id="dgIn"></textarea>', 'Buka kunci', 'warn'); if (!al) return; p.alasan = al; }
+  if (old === 'Disetujui' && to === 'Berjalan') { const al = await dialog('Buka persetujuan audit', '<div class="mb8">Audit akan kembali <b>Berjalan</b> dan data bisa diubah lagi. Setelah selesai, audit harus melewati Review dan Persetujuan ulang. Jika laporan sudah diterbitkan, tarik dokumennya lebih dulu bila isinya akan berubah.</div><label class="label" for="dgIn">Alasan membuka persetujuan (wajib, masuk log)</label><textarea class="textarea" id="dgIn"></textarea>', 'Buka persetujuan', 'warn'); if (!al) return; p.alasan = al; }
   a.Status = to; touch();            // optimistic
   let r = await api('setStatus', p);
   if (r.code === 'BELUM_LENGKAP') {
@@ -1160,6 +1162,7 @@ function temuanForm(t, ro) {
     (t.Kategori && t.Kategori !== 'OFI' ? '<div class="field"><label class="label">Tenggat perbaikan (ditetapkan auditor) — dasar status overdue PICA</label><input class="input" type="date" data-f="Tenggat" value="' + esc(String(t.Tenggat || '').slice(0, 10)) + '" onchange="tField(this)"' + (isR('LEAD', 'AUDITOR') ? d : ' disabled') + '></div>' : '') +
     '<div class="field"><label class="label">Uraian ketidaksesuaian (fakta objektif)</label><textarea class="textarea" data-f="Uraian" onchange="tField(this)"' + d + '>' + esc(t.Uraian || '') + '</textarea></div>' +
     '<div class="field"><label class="label">Persyaratan / acuan yang tidak dipenuhi</label><textarea class="textarea" data-f="Persyaratan" onchange="tField(this)"' + d + '>' + esc(t.Persyaratan || '') + '</textarea></div>' +
+    '<div class="rl-wadah" data-kode="' + esc(t.Kode) + '">' + (typeof Relasi !== 'undefined' ? Relasi.blokHtml(t.Kode, t.Persyaratan, ro) : '') + '</div>' +
     '<details class="detail"><summary class="b" style="cursor:pointer;min-height:36px;display:flex;align-items:center">Analisis akar masalah (5-Why)</summary><div class="mt8" style="display:grid;gap:8px">' + why + (ro ? '' : '<button class="btn sm ghost" type="button" onclick="whyTambah(this)" ' + (t.Why4 && t.Why5 ? 'hidden' : '') + '>+ Tambah &quot;Mengapa&quot; (maks. 5)</button>') + '<div class="muted" style="font-size:12px">Minimal 3 level &quot;Mengapa&quot;. Berhenti bila jawabannya sudah berupa penyebab sistem/proses (prosedur, pengawasan, sumber daya), bukan kesalahan orang.</div><div class="field"><label class="label">Akar masalah inti <span class="muted" style="font-weight:400">— terisi otomatis dari "Mengapa" terakhir; boleh diedit</span></label><textarea class="textarea" data-f="AkarMasalah" data-auto="' + (!t.AkarMasalah || String(t.AkarMasalah).trim() === akarAuto(t) ? '1' : '0') + '" oninput="this.dataset.auto=\'0\'" onchange="tField(this)"' + d + '>' + esc(t.AkarMasalah || akarAuto(t)) + '</textarea>' + (ro ? '' : '<button class="btn sm ghost mt8" type="button" onclick="akarSusun(this)">Susun ulang dari 5-Why</button>') + '</div></div></details>';
 }
 function openTemuan(id) {
@@ -1209,7 +1212,7 @@ async function ubahKriteriaSimpan(id, kode) {
   if (!(await confirmBox('Ubah kriteria', 'Temuan ' + nomorT(t) + ' dipindah dari ' + t.Kode + ' ke ' + kode + ' — ' + kriNama(kode) + '. Usulan kategori dihitung ulang.', 'Ubah', 'warn'))) { ubahKriteria(id); return; }
   const lama = t.Kode, r = { ID: id, AuditID: t.AuditID, Kode: kode };
   const ps = String(t.Persyaratan || '').trim();
-  if (!ps || ps === 'Elemen ' + lama) r.Persyaratan = 'Elemen ' + kode;   // acuan otomatis ikut; teks manual tidak disentuh
+  if (!ps || ps === 'Elemen ' + lama || (typeof Relasi !== 'undefined' && Relasi.bagi(ps).dasar.trim() === Relasi.dasar(lama))) r.Persyaratan = typeof Relasi !== 'undefined' ? Relasi.dasar(kode) : 'Elemen ' + kode;   // acuan otomatis ikut; teks manual tidak disentuh
   save('Temuan', r); Object.assign(t, r); t.KategoriUsulan = usulKategori(t).kategori;
   S.dirty = {}; S.dirty.temuan = true; if (S.page === 'temuan') paintTemuanList();
   toast('Kriteria temuan diubah ke ' + kode + '.', 'ok'); openTemuan(id);
@@ -1250,13 +1253,17 @@ function temuanModal(opt) {
     '<div class="grid g2"><div class="field"><label class="label">Lokasi / area</label><input class="input" id="nwL" list="dlLok2" value="' + esc(opt.lokasi || '') + '" placeholder="Contoh: Workshop Pit 3"><datalist id="dlLok2">' + lokasiOptions(a.ID).map(l => '<option value="' + esc(l) + '">').join('') + '</datalist></div><div class="field"><label class="label">Departemen auditee (PIC)</label><input class="input" id="nwD" list="dlDept2"><datalist id="dlDept2">' + deptOptions(a.ID).map(l => '<option value="' + esc(l) + '">').join('') + '</datalist></div></div>' +
     '<div class="field"><label class="label">Uraian ketidaksesuaian (fakta objektif) *</label><textarea class="textarea" id="nwU" placeholder="Kondisi yang ditemukan, data alat/dokumen…">' + esc(opt.uraian || '') + '</textarea></div>' +
     '<div class="field"><label class="label">Persyaratan / acuan yang tidak dipenuhi</label><textarea class="textarea" id="nwP" placeholder="Pasal peraturan, prosedur, atau standar"></textarea></div>' +
+    '<div class="rl-wadah" id="nwRl"></div>' +
     '<div id="nwHint" class="banner info"></div>' +
     (isR('LEAD') ? '<div class="field"><label class="label">Tetapkan kategori (opsional)</label><div class="flex wrap" id="nwKat">' + ['Kritikal', 'Mayor', 'Minor', 'OFI'].map(k => '<button type="button" class="btn sm ghost" data-k="' + k + '">' + k + '</button>').join('') + '</div></div>' : '') +
     '<div class="field"><label class="label">Bukti foto / dokumen</label><div class="flex wrap"><button type="button" class="btn ghost sm" id="nwFoto"><span class="ms sm">photo_camera</span>Ambil foto</button><button type="button" class="btn ghost sm" id="nwFile"><span class="ms sm">attach_file</span>Pilih berkas</button><span class="muted sm" id="nwFl">Belum ada berkas</span></div></div></div>' +
     '<div class="m-foot"><button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn primary" id="nwGo"><span class="ms">save</span>Simpan temuan</button></div>', { wide: true });
   let kat = '';
   const hint = () => { const us = usulKategori({ AuditID: a.ID, Kode: $('#nwK').value, Lokasi: $('#nwL').value }); $('#nwHint').innerHTML = '<span class="ms">lightbulb</span><div><b>Usulan sistem: ' + us.kategori + '</b><span class="sm">' + esc(us.alasan) + '. Kategori final ditetapkan Lead Auditor.</span></div>'; };
-  $('#nwK').onchange = hint; $('#nwL').oninput = debounce(hint, 150); hint();
+  let kLama = '';
+  const relasi = () => { if (typeof Relasi === 'undefined') return; const k = $('#nwK').value; Relasi.isiOtomatis($('#nwP'), k, kLama); kLama = k; Relasi.pasang($('#nwRl'), k, $('#nwP'), false); };
+  $('#nwK').onchange = () => { hint(); relasi(); }; $('#nwL').oninput = debounce(hint, 150); hint(); relasi();
+  $('#nwP').addEventListener('input', () => { if (typeof Relasi !== 'undefined') Relasi.pasang($('#nwRl'), $('#nwK').value, $('#nwP'), false); });
   $$('#nwKat button', ov).forEach(b => b.onclick = () => { kat = kat === b.dataset.k ? '' : b.dataset.k; $$('#nwKat button', ov).forEach(x => x.className = 'btn sm ' + (x.dataset.k === kat ? 'primary' : 'ghost')); });
   const addF = cam => pickFile({ camera: cam }, f => { files.push(f); $('#nwFl').textContent = files.length + ' berkas dipilih'; });
   $('#nwFoto').onclick = () => addF(true); $('#nwFile').onclick = () => addF(false);
@@ -1567,7 +1574,7 @@ const PARAM_META = [
 ];
 function rMaster() {
   const el = $('#page-master'), f = S.filters.m, adm = isR('ADMIN');
-  const T = [['kriteria', 'Kriteria', S.d.kriteria.length], ['elemen', 'Elemen & bobot', S.d.elemen.length], ['param', 'Parameter', PARAM_META.length]]; if (adm) { T.push(['brand', 'Logo & identitas', '']); T.push(['impor', 'Impor data', '']); }
+  const T = [['kriteria', 'Kriteria', S.d.kriteria.length], ['elemen', 'Elemen & bobot', S.d.elemen.length], ['param', 'Parameter', PARAM_META.length]]; if (adm) { T.push(['relasi', 'Relasi antar elemen', '']); T.push(['brand', 'Logo & identitas', '']); T.push(['impor', 'Impor data', '']); }
   if (!T.some(x => x[0] === f.tab)) f.tab = 'kriteria';
   let h = '<div class="ph"><div><div class="crumb">Kepdirjen 185.K/37.04/DJB/2019 · Lampiran I</div><h1>Master Data SMKP</h1><p>Kriteria, bobot elemen, dan parameter aturan kategori temuan.</p></div></div><div class="tabs">' + T.map(x => '<button class="tab' + (f.tab === x[0] ? ' on' : '') + '" data-t="' + x[0] + '" onclick="masterTab(this.dataset.t)">' + x[1] + (x[2] !== '' ? '<span class="cnt">' + x[2] + '</span>' : '') + '</button>').join('') + '</div><div id="mBody" class="mt16" style="margin-top:12px"></div>';
   el.innerHTML = h; paintMaster();
@@ -1582,6 +1589,7 @@ function paintMaster() {
   if (f.tab === 'param') {
     b.innerHTML = '<div class="banner info" style="margin-bottom:12px"><span class="ms">info</span><div><b>Data site, pengesah, dan distribusi laporan kini diisi per audit.</b><span class="sm">Buka Jadwal &amp; Penugasan &rarr; Ubah audit &rarr; bagian <i>Data site &amp; pengesah laporan</i>. Parameter di sini khusus untuk perusahaan ini.</span></div></div><div class="card"><div class="rowlist">' + PARAM_META.map(m => '<div class="field"><label class="label">' + esc(m[1]) + (m[2] ? ' <span class="chip maj" style="margin-left:6px"><span class="ms sm">lock</span>Regulasi</span>' : '') + '</label><div class="flex">' + (m[3] === 'ta' ? '<textarea class="textarea" rows="3" data-k="' + m[0] + '"' + (adm ? '' : ' disabled') + '>' + esc(P(m[0])) + '</textarea>' : '<input class="input" data-k="' + m[0] + '" value="' + esc(P(m[0])) + '"' + (adm ? '' : ' disabled') + '>') + (adm ? '<button class="btn sm primary" data-k="' + m[0] + '" data-l="' + m[2] + '" onclick="saveParam(this)">Simpan</button>' : '') + '</div></div>').join('') + '</div></div>'; return;
   }
+  if (f.tab === 'relasi' && adm && typeof Relasi !== 'undefined') { Relasi.editor(b); return; }
   if (f.tab === 'brand' && adm) { paintBrand(b); return; }
   if (f.tab === 'impor' && adm) { paintImpor(b); return; }
   b.innerHTML = '<div class="card"><div class="filters"><div class="searchbox"><span class="ms">search</span><input class="input" id="mQ" placeholder="Cari kode atau uraian kriteria…" value="' + esc(f.q) + '" oninput="mFilter()" aria-label="Cari kriteria"></div><select class="select" id="mE" onchange="mFilter()" aria-label="Elemen"><option value="">Semua elemen</option>' + S.d.elemen.map(e => '<option value="' + e.Kode + '"' + (f.el === e.Kode ? ' selected' : '') + '>' + e.Kode + '. ' + esc(e.Nama) + '</option>').join('') + '</select></div></div><div id="mList" class="mt16" style="margin-top:12px"></div>';
