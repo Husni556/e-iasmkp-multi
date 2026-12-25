@@ -39,7 +39,8 @@
       var ps = pica.filter(function (p) { return p.TemuanID === t.ID; });
       var why = [t.Why1, t.Why2, t.Why3, t.Why4, t.Why5].map(function (w) { return String(w || '').trim(); }).filter(Boolean).join(' → ');
       var akar = String(t.AkarMasalah || '').trim() || why || '-';
-      var aksi = []; ps.forEach(function (p) { [p.Koreksi, p.Korektif].forEach(function (x) { x = String(x || '').trim(); if (x) aksi.push(x); }); });
+      var aksi = [], bersih = function (v) { return String(v || '').replace(/^\s*(koreksi|korektif|preventif|pencegahan)\s*[:\-\u2013]\s*/i, '').trim(); };
+      ps.forEach(function (p) { [['Korektif :', p.Koreksi], ['Preventif :', p.Korektif]].forEach(function (g) { var x = bersih(g[1]); if (x) aksi.push({ l: g[0], t: x }); }); });
       var pj = uniq(ps.map(function (p) { return String(p.PIC || '').trim(); })); if (!pj.length) pj = uniq([t.PICDitunjuk || t.Departemen || '']);
       var tg = uniq(ps.map(function (p) { return String(p.Target || '').slice(0, 10); }).filter(ymd).sort()); if (!tg.length && ymd(t.Tenggat)) tg = [String(t.Tenggat).slice(0, 10)];
       return { no: i + 1, nc: NC.grup(temuan)[NC.sub(t.Kode) + '|' + t.Kategori] || '', kategori: t.Kategori,
@@ -70,7 +71,7 @@
     var w = [700, 4000, 3000, 3450, 1750, 1670], h = function (t, i) { return cell(w[i], para(t, { b: 1, jc: 'center', after: 0 }), { shade: 'D9D9D9' }); };
     var rows = [row([h('No', 0), h('Deskripsi Ketidaksesuaian', 1), h('Akar Permasalahan', 2), h('Tindakan Koreksi', 3), h('Penanggung Jawab', 4), h('Batas Waktu Perbaikan', 5)], { head: 1, cant: 1, h: 560 })];
     f.baris.forEach(function (b) {
-      var aksi = b.aksi.length ? b.aksi.map(function (s) { return para('- ' + s, { jc: 'both', after: 40, hang: 240 }); }).join('') : para('-', { after: 0 });
+      var aksi = b.aksi.length ? b.aksi.map(function (s, i) { return para(s.l, { b: 1, after: 20, before: i ? 120 : 0, keepNext: 1 }) + paras(s.t, { jc: 'both', after: 40 }); }).join('') : para('-', { after: 0 });
       rows.push(row([cell(w[0], para(String(b.no), { jc: 'center', after: 0 }), { va: 'top' }), cell(w[1], paras(b.deskripsi, { jc: 'both', after: 40 }), { va: 'top' }),
         cell(w[2], paras(b.akar, { jc: 'both', after: 40 }), { va: 'top' }), cell(w[3], aksi, { va: 'top' }),
         cell(w[4], paras(b.pj.join('\n') || '-', { after: 40 }), { va: 'top' }), cell(w[5], paras(b.batas.join('\n') || '-', { jc: 'center', after: 40 }), { va: 'top' })], { h: 600 }));
